@@ -1,0 +1,387 @@
+Assignment 2 - Build a Port Scanner with Python
+Important: You must only scan 127.0.0.1 (localhost / your own machine). Scanning other people's machines without permission is illegal.
+
+Instruction:
+Git and GitHub part:
+For this assignment, we are using the following GitHub repository: https://github.com/sojoudian/COMP2152_Assignment-2  
+
+In this assignment, you will practice git merge by working on a separate branch and merging it into master when you are done.
+
+Open the COMP2152_Assignment-2  repository and fork the repository by clicking on 'Fork' on the top right of the page (same as Assignment 1).
+
+After you create your Fork, rename the template files using your student ID. For example:
+assignment2_studentID.py → assignment2_101201301.py
+test_assignment2_studentID.py → test_assignment2_101201301.py
+
+Clone the forked repository from your own GitHub account:
+git clone https://github.com/<YOUR_USERNAME>/COMP2152_Assignment-2.git
+Navigate into the project folder and create a new branch called feature_port_scanner:
+cd COMP2152_Assignment-2
+git checkout -b feature_port_scanner
+Verify you are on the new branch:
+git branch
+You should see an asterisk (*) next to feature_port_scanner, like this:
+  master
+* feature_port_scanner
+Do all of your Python coding work on this branch. When you are finished coding, commit and push your work to the branch:
+git add .
+git commit -m "complete port scanner assignment"
+git push origin feature_port_scanner
+Now switch back to master and merge your feature branch into master:
+git checkout master
+git merge feature_port_scanner
+Push the merged master branch to GitHub:
+git push origin master
+
+Python part:
+Code Instructions
+
+What is a Port Scanner?
+Every computer has thousands of "ports" (numbered 1–65535). Each port is like a door that a network service can listen on. For example, web servers use port 80 (HTTP) and port 443 (HTTPS). A port scanner checks which doors are open on a machine. Security professionals use port scanners like nmap to find open services and potential vulnerabilities. In this assignment, you will build your own simplified version.
+
+Reference — How to scan a single port using the socket module:
+
+import socket
+
+sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)   # Create a TCP socket
+sock.settimeout(1)                                          # Timeout after 1 second
+result = sock.connect_ex(("127.0.0.1", 80))                 # Try to connect (returns 0 if port is open)
+if result == 0:
+    print("Port 80 is OPEN")
+else:
+    print("Port 80 is CLOSED")
+sock.close()                                                # Always close the socket
+Reference — Basic SQLite operations (from Week 10 lecture):
+
+import sqlite3
+
+conn = sqlite3.connect("my_database.db")
+cursor = conn.cursor()
+cursor.execute("""CREATE TABLE IF NOT EXISTS my_table (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT,
+    value INTEGER
+)""")
+cursor.execute("INSERT INTO my_table (name, value) VALUES (?, ?)", ("test", 42))
+conn.commit()
+cursor.execute("SELECT * FROM my_table")
+rows = cursor.fetchall()
+for row in rows:
+    print(row)
+conn.close()
+Edit the file called assignment2_studentID.py
+
+Add a multi-line comment at the top of the file with the following lines of information:
+Author: <YOUR REAL FIRST AND LAST NAME>
+Assignment: #2
+Description: Port Scanner — A tool that scans a target machine for open network ports
+Import the following modules at the top of your file:
+socket
+threading
+sqlite3
+os
+platform
+At the top of your program (after imports), use the platform module to print the Python version and the os module to print the operating system name. For example, your output should look like:
+Python Version: 3.12.0
+Operating System: posix
+Create a dictionary called common_ports that maps port numbers to their service names:
+common_ports = {
+    21: "FTP",
+    22: "SSH",
+    23: "Telnet",
+    25: "SMTP",
+    53: "DNS",
+    80: "HTTP",
+    110: "POP3",
+    143: "IMAP",
+    443: "HTTPS",
+    3306: "MySQL",
+    3389: "RDP",
+    8080: "HTTP-Alt"
+}
+Add a 1-line comment above the dictionary explaining what it stores.
+Create a parent class called NetworkTool with the following:
+A constructor (__init__) that takes a target parameter (string) and stores it as a private property (self.__target).
+A complex getter using @property that returns self.__target.
+A complex setter using @target.setter that checks if the value is not an empty string. If it is empty, print "Error: Target cannot be empty" and do not set the value.
+A destructor (__del__) that prints: "NetworkTool instance destroyed"
+Create a child class called PortScanner that inherits from NetworkTool:
+A constructor that:
+Calls the parent constructor using super().__init__(target)
+Initializes an empty list called self.scan_results
+Initializes a threading lock: self.lock = threading.Lock()
+A destructor that prints "PortScanner instance destroyed" and calls the parent destructor using super().__del__()
+A method called scan_port(self, port) that:
+Uses a try-except block around the socket operations
+Creates a socket: sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+Sets the timeout to 1 second: sock.settimeout(1)
+Tries to connect: result = sock.connect_ex((self.target, port))
+If result == 0, the port is "Open", otherwise it is "Closed"
+Looks up the service name from the common_ports dictionary. If the port is not in the dictionary, use "Unknown"
+Acquires the lock, appends a tuple (port, status, service_name) to self.scan_results, then releases the lock
+Closes the socket inside a finally block (so it always closes, even if an error occurs)
+In the except block, catch socket.error and print: "Error scanning port {port}: {error message}"
+A method called get_open_ports(self) that:
+Uses a list comprehension to return only the tuples from self.scan_results where the status is "Open"
+A method called scan_range(self, start_port, end_port) that:
+Creates an empty list called threads
+For each port in range, creates a threading.Thread targeting self.scan_port with args=(port,)
+Appends each thread to the threads list
+Starts all threads in one loop
+Joins all threads in a separate loop (remember: two separate loops, not one!)
+Create a function called save_results(target, results) that:
+Connects to a SQLite database called scan_history.db
+Creates a table (if it does not already exist) called scans with the following columns:
+id — INTEGER PRIMARY KEY AUTOINCREMENT
+target — TEXT
+port — INTEGER
+status — TEXT
+service — TEXT
+scan_date — TEXT
+Uses a loop to INSERT each result from the results list into the table. For the scan_date, use: str(datetime.datetime.now()) (you will need to import datetime)
+Commits the changes and closes the connection
+Wraps everything in a try-except block to catch sqlite3.Error
+Create a function called load_past_scans() that:
+Connects to the SQLite database scan_history.db
+Executes a SELECT statement to retrieve all rows from the scans table
+Prints each row in a readable format, for example:
+"[2026-03-15 14:30:00] 127.0.0.1 : Port 22 (SSH) - Open"
+If the table does not exist or the database file is missing, print: "No past scans found."
+Closes the connection
+In the main section of your program, use input() with try-except blocks to get:
+Target IP: Ask the user to enter a target IP address. Default to "127.0.0.1" if the user presses Enter without typing anything.
+Start port: Ask the user to enter a starting port number (integer between 1 and 1024).
+End port: Ask the user to enter an ending port number (integer between 1 and 1024, and must be greater than or equal to start port).
+If the user enters a non-integer value, catch the ValueError and print: "Invalid input. Please enter a valid integer."
+If the port numbers are out of range, print: "Port must be between 1 and 1024."
+After getting valid input:
+Create a PortScanner object with the target IP
+Print: "Scanning {target} from port {start} to {end}..."
+Call scan_range(start_port, end_port)
+Call get_open_ports() and print each open port with its service name, for example:
+--- Scan Results for 127.0.0.1 ---
+Port 22: Open (SSH)
+Port 80: Open (HTTP)
+Port 443: Open (HTTPS)
+------
+Total open ports found: 3
+Call save_results() to save the results to the database
+Ask the user: "Would you like to see past scan history? (yes/no): "
+If the user enters "yes", call load_past_scans()
+Create a separate file called test_assignment2_studentID.py for your unit tests:
+
+Import unittest and import your classes from assignment2_studentID
+Create a test class called TestPortScanner that extends unittest.TestCase with the following test methods:
+test_scanner_initialization — Create a PortScanner object with target "127.0.0.1". Assert that scanner.target equals "127.0.0.1" and that scanner.scan_results is an empty list.
+test_get_open_ports_filters_correctly — Create a PortScanner object. Manually add these tuples to scanner.scan_results:
+(22, "Open", "SSH"), (23, "Closed", "Telnet"), (80, "Open", "HTTP")
+Call get_open_ports() and assert that the returned list has exactly 2 items.
+test_common_ports_dict — Assert that common_ports[80] equals "HTTP" and common_ports[22] equals "SSH".
+test_invalid_target — Create a PortScanner object with target "127.0.0.1". Try setting scanner.target = "" (empty string). Assert that scanner.target is still "127.0.0.1" (the setter should have rejected the empty string).
+Add the following at the bottom of the test file:
+if __name__ == "__main__":
+    unittest.main()
+Run your tests:
+python test_assignment2_studentID.py
+You should see:
+....
+----------------------------------------------------------------------
+Ran 4 tests in 0.001s
+
+OK
+Part 2: Explain Your Code (Multi-line Comments)
+Answer the following 5 questions as multi-line comments directly inside your assignment2_studentID.py file. Each answer must be placed above the relevant code it refers to. Write 2–4 sentences for each answer.
+
+Important: You must use the exact comment labels shown below (e.g. # Q1:, # Q2:, etc.) and place each one in the exact location specified. Do not rename them, do not move them to a different part of the file, and do not group them all together. Each answer must appear directly above the code it explains. Marks will be deducted if the comments are missing, renamed, or placed in the wrong location.
+
+Q1 — Inheritance: How does your PortScanner class reuse code from the NetworkTool parent class? Give one specific example.
+Location: Place this comment directly above class PortScanner(NetworkTool):
+# Q1: How does PortScanner reuse code from NetworkTool?
+# Your 2-4 sentence answer here...
+class PortScanner(NetworkTool):
+Q2 — Threading: Why do we use threading to scan ports instead of scanning them one at a time? What would happen if you scanned 1024 ports without threads?
+Location: Place this comment directly above def scan_range(self, start_port, end_port):
+    # Q2: Why do we use threading instead of scanning one port at a time?
+    # Your 2-4 sentence answer here...
+    def scan_range(self, start_port, end_port):
+Q3 — Properties: What is the benefit of using @property and @target.setter instead of accessing self.__target directly?
+Location: Place this comment directly above the @property getter in NetworkTool
+    # Q3: What is the benefit of using @property and @target.setter?
+    # Your 2-4 sentence answer here...
+    @property
+    def target(self):
+Q4 — Exception Handling: What would happen if you removed all try-except blocks from your scan_port method and tried to scan a port on a machine that is not reachable?
+Location: Place this comment directly above the try: block inside scan_port()
+        # Q4: What would happen without try-except here?
+        # Your 2-4 sentence answer here...
+        try:
+Q5 — New Feature: What is one additional feature you would add to this port scanner? Describe it in 2–3 sentences and explain how it would use either a list comprehension or a nested if-statement (choose one).
+Location: Place this comment at the very bottom of your file. Additionally, create a simple diagram of your proposed feature (flowchart, block diagram, or similar) and save it as diagram_studentID.png in the root of your repository. You can use https://draw.io/ (free online tool) to create your diagram. Reference it in your comment:
+# Q5: New Feature Proposal
+# Your 2-3 sentence description here...
+# Diagram: See diagram_studentID.png in the repository root
+Example diagram:
+
+diagram_101201301
+Submission
+Submit your GitHub repository link as a clickable hyperlink (No screenshots, no ZIP, no Python files — just the link). For example:
+https://github.com/sojoudian/COMP2152_Assignment-2
+
+Make sure all of your code files (assignment2_studentID.py, test_assignment2_studentID.py, and diagram_studentID.png) are committed and pushed to your repository before submitting the link.
+Submit the AI Usage Declaration form (AI Usage Declaration.docx) alongside your repository link.
+Create a branch named feature_port_scanner, complete your work in that branch, and once finished, merge it into your master branch.
+Grading Rubric (100 Points Total)
+A. Git & GitHub (10 points)
+Points	Requirement	Deduction Notes
+1	Repository forked from sojoudian/COMP2152_Assignment-2	-1 if forked from wrong repo or not forked
+1	Template files renamed with student ID (assignment2_studentID.py, test_assignment2_studentID.py)	-0.5 per file not renamed
+1	Repository cloned (evidence of local commits in history)	-1 if no commit history or only web-edited files
+2	Branch feature_port_scanner exists in the repository	-2 if no branch created; -1 if branch has wrong name
+2	Commits were made on the feature_port_scanner branch (not directly on master)	-2 if all work was done directly on master
+2	Branch feature_port_scanner merged into master (merge commit visible)	-2 if no merge performed
+1	Final code is pushed and visible on master branch on GitHub	-1 if code is only on the feature branch
+B. File Setup & Imports (5 points)
+Points	Requirement	Deduction Notes
+0.5	Multi-line comment includes Author (real first and last name)	-0.5 if missing or uses placeholder
+0.5	Multi-line comment includes Assignment: #2	-0.5 if missing
+0.5	Multi-line comment includes Description of the port scanner	-0.5 if missing
+1.5	All 5 required modules imported: socket, threading, sqlite3, os, platform	-0.5 per missing module (includes datetime if used in save_results)
+1	Python version printed using platform module	-1 if missing or hardcoded
+1	Operating system name printed using os module	-1 if missing or hardcoded
+C. common_ports Dictionary (3 points)
+Points	Requirement	Deduction Notes
+2	Dictionary created with correct port-to-service mappings (all 12 entries)	-2 if dictionary missing; -0.5 if entries are incomplete or incorrect
+1	1-line comment above the dictionary explaining what it stores	-1 if comment missing
+D. NetworkTool Parent Class (10 points)
+Points	Requirement	Deduction Notes
+1	Class NetworkTool is defined	-1 if class does not exist
+2	Constructor (__init__) takes target and stores it as private (self.__target)	-1 if not private; -2 if no constructor
+2	Complex getter using @property that returns self.__target	-2 if missing; -1 if uses regular method instead of @property
+2	Complex setter using @target.setter that validates non-empty string	-2 if missing; -1 if no validation logic
+1	Setter prints "Error: Target cannot be empty" and does not set the value when empty	-0.5 if wrong message; -0.5 if still sets the value
+2	Destructor (__del__) prints "NetworkTool instance destroyed"	-2 if no destructor; -1 if wrong message
+E. PortScanner Child Class (20 points)
+E1. Class Definition & Inheritance (3 points)
+Points	Requirement	Deduction Notes
+1	PortScanner inherits from NetworkTool	-1 if no inheritance
+1	Constructor calls super().__init__(target), initializes self.scan_results = [] and self.lock = threading.Lock()	-0.5 if super() not called; -0.25 per missing initialization
+1	Destructor prints "PortScanner instance destroyed" and calls super().__del__()	-0.5 if no destructor; -0.5 if does not call parent destructor
+E2. scan_port(self, port) Method (9 points)
+Points	Requirement	Deduction Notes
+1	try-except block wraps the socket operations	-1 if no try-except
+1	Socket created: socket.socket(socket.AF_INET, socket.SOCK_STREAM)	-1 if socket not created or wrong type
+0.5	Timeout set to 1 second: sock.settimeout(1)	-0.5 if no timeout set
+1	connect_ex() used to check port; result == 0 means "Open"	-1 if uses connect() instead or logic is inverted
+1	Service name looked up from common_ports dictionary	-1 if no lookup
+0.5	"Unknown" used for ports not in the dictionary	-0.5 if missing or crashes on unknown port
+1.5	Lock acquired, tuple (port, status, service_name) appended to self.scan_results, lock released	-0.5 if no lock used; -0.5 if wrong tuple format; -0.5 if lock not released
+1.5	Socket closed inside a finally block	-1.5 if no finally; -0.5 if socket closed but not in finally
+1	except catches socket.error and prints error message with port number	-0.5 if catches wrong exception type; -0.5 if no error message
+E3. get_open_ports(self) Method (3 points)
+Points	Requirement	Deduction Notes
+2	Uses a list comprehension to filter results	-2 if uses a regular loop instead; -1 if comprehension is incorrect
+1	Returns only tuples where status is "Open"	-1 if returns wrong data
+E4. scan_range(self, start_port, end_port) Method (5 points)
+Points	Requirement	Deduction Notes
+1	Creates a list of threads	-1 if no thread list
+1	Creates a threading.Thread for each port targeting self.scan_port	-1 if threads not created correctly
+1	Each thread appended to list	-1 if threads not collected
+1	All threads started in one loop	-1 if start and join are in the same loop
+1	All threads joined in a separate loop	-1 if no join or join in same loop as start
+F. SQLite Functions (10 points)
+F1. save_results(target, results) (6 points)
+Points	Requirement	Deduction Notes
+0.5	Connects to scan_history.db	-0.5 if wrong database name or no connection
+1.5	Creates table scans with all 6 correct columns (id, target, port, status, service, scan_date)	-0.5 per missing or incorrectly typed column; -1.5 if no CREATE TABLE
+0.5	id column is INTEGER PRIMARY KEY AUTOINCREMENT	-0.5 if not auto-increment
+1	Uses a loop to INSERT each result into the table	-1 if no loop or only inserts one row
+0.5	Uses datetime.datetime.now() for scan_date	-0.5 if date is hardcoded or missing
+0.5	Commits changes with conn.commit()	-0.5 if no commit
+0.5	Closes connection with conn.close()	-0.5 if connection not closed
+1	Entire function wrapped in try-except catching sqlite3.Error	-1 if no try-except; -0.5 if catches wrong exception
+F2. load_past_scans() (4 points)
+Points	Requirement	Deduction Notes
+0.5	Connects to scan_history.db	-0.5 if wrong database or no connection
+1	Executes SELECT to retrieve all rows from scans table	-1 if no SELECT or wrong table
+1	Prints each row in a readable format (e.g. "[date] IP : Port N (service) - status")	-1 if raw tuples printed; -0.5 if partially formatted
+1	Handles missing table or database file gracefully; prints "No past scans found."	-1 if program crashes on missing database
+0.5	Closes the connection	-0.5 if connection not closed
+G. Main Program (10 points)
+Points	Requirement	Deduction Notes
+1	Asks user for target IP; defaults to "127.0.0.1" if user presses Enter	-0.5 if no default; -0.5 if no input prompt
+0.5	Asks user for start port	-0.5 if missing
+0.5	Asks user for end port	-0.5 if missing
+1	Validates ports are between 1 and 1024; prints "Port must be between 1 and 1024."	-1 if no range validation
+0.5	Validates end port >= start port	-0.5 if no validation
+1	try-except catches ValueError for non-integer input; prints "Invalid input. Please enter a valid integer."	-1 if no try-except; -0.5 if wrong message
+1	PortScanner object created with target IP	-1 if object not created
+0.5	Prints "Scanning {target} from port {start} to {end}..."	-0.5 if no scanning message
+0.5	scan_range() called with start and end port	-0.5 if not called
+1	get_open_ports() called and each open port printed with service name	-0.5 if not called; -0.5 if results not printed
+1	Total number of open ports printed	-1 if missing
+0.5	save_results() called to save results to database	-0.5 if not called
+0.5	Asks user "Would you like to see past scan history? (yes/no): "	-0.5 if no prompt
+0.5	load_past_scans() called when user enters "yes"	-0.5 if not called or called unconditionally
+H. Unit Tests — test_assignment2_studentID.py (10 points)
+Points	Requirement	Deduction Notes
+1	Separate test file exists with correct naming (test_assignment2_studentID.py)	-1 if tests are inside the main file or file missing
+0.5	unittest imported and classes imported from main file	-0.5 if imports missing or incorrect
+1	TestPortScanner class extends unittest.TestCase	-1 if class missing or does not extend TestCase
+1.5	test_scanner_initialization — asserts scanner.target == "127.0.0.1" and scanner.scan_results == []	-1.5 if test missing; -0.5 per missing assertion
+2	test_get_open_ports_filters_correctly — manually adds 3 tuples (2 Open, 1 Closed), asserts returned list has exactly 2 items	-2 if test missing; -1 if assertions incorrect
+1.5	test_common_ports_dict — asserts common_ports[80] == "HTTP" and common_ports[22] == "SSH"	-1.5 if test missing; -0.5 per missing assertion
+1.5	test_invalid_target — sets scanner.target = "", asserts target is still "127.0.0.1"	-1.5 if test missing; -0.5 if assertion incorrect
+0.5	if __name__ == "__main__": unittest.main() present at bottom	-0.5 if missing
+0.5	All 4 tests pass when run	-0.5 if any test fails
+I. Part 2: Multi-line Comments Q1–Q5 (17 points)
+Each question is graded on three criteria: (1) correct label used, (2) correct location in the file, (3) quality of the answer (2–4 sentences, demonstrates understanding).
+
+Points	Requirement	Deduction Notes
+Q1 — Inheritance (3 points)
+0.5	Uses exact label # Q1:	-0.5 if label missing or renamed
+0.5	Placed directly above class PortScanner(NetworkTool):	-0.5 if in wrong location
+2	Answer explains how PortScanner reuses code from NetworkTool with a specific example (2–4 sentences)	-1 if too vague or no example; -2 if missing entirely
+Q2 — Threading (3 points)
+0.5	Uses exact label # Q2:	-0.5 if label missing or renamed
+0.5	Placed directly above def scan_range(self, start_port, end_port):	-0.5 if in wrong location
+2	Answer explains why threading is used and what would happen scanning 1024 ports sequentially (2–4 sentences)	-1 if only partially answered; -2 if missing entirely
+Q3 — Properties (3 points)
+0.5	Uses exact label # Q3:	-0.5 if label missing or renamed
+0.5	Placed directly above @property getter in NetworkTool	-0.5 if in wrong location
+2	Answer explains the benefit of @property / @target.setter over direct attribute access (2–4 sentences)	-1 if too vague; -2 if missing entirely
+Q4 — Exception Handling (3 points)
+0.5	Uses exact label # Q4:	-0.5 if label missing or renamed
+0.5	Placed directly above the try: block inside scan_port()	-0.5 if in wrong location
+2	Answer explains what would happen without try-except when scanning an unreachable machine (2–4 sentences)	-1 if too vague; -2 if missing entirely
+Q5 — New Feature (5 points)
+0.5	Uses exact label # Q5:	-0.5 if label missing or renamed
+0.5	Placed at the very bottom of the file	-0.5 if in wrong location
+1.5	Answer describes one new feature in 2–3 sentences and explains how it uses a list comprehension or nested if-statement	-0.5 if does not mention list comprehension or nested if; -1 if feature description is unclear; -1.5 if missing entirely
+0.5	Comment references diagram_studentID.png in the repository root	-0.5 if no reference to diagram file
+2	diagram_studentID.png exists in the repository root and shows a relevant diagram (flowchart, block diagram, or similar)	-2 if file missing; -1 if diagram is unrelated to the described feature; -0.5 if diagram is unclear or too simple
+J. Submission & Code Quality (5 points)
+Points	Requirement	Deduction Notes
+1	GitHub repository link submitted as a clickable hyperlink	-1 if link is plain text (not clickable) or missing
+1	AI Usage Declaration.docx submitted alongside repository link	-1 if missing
+1	All required files are committed and visible in the repository (assignment2_studentID.py, test_assignment2_studentID.py, diagram_studentID.png)	-0.5 per missing file in the repository
+2	Code runs without syntax errors or unhandled runtime errors (program does not crash)	-2 if program crashes with SyntaxError or unhandled exception; -1 if partially runs but crashes mid-execution
+Grading Summary
+Section	Points
+A. Git & GitHub	10
+B. File Setup & Imports	5
+C. common_ports Dictionary	3
+D. NetworkTool Parent Class	10
+E. PortScanner Child Class	20
+F. SQLite Functions	10
+G. Main Program	10
+H. Unit Tests	10
+I. Part 2: Multi-line Comments (Q1–Q5)	17
+J. Submission & Code Quality	5
+K. Late Penalty	See below
+TOTAL	100
+K. Late Submission Policy
+1 day late:   −20 points
+2 days late:  −40 points
+3 days late:   −60 point
+4 days late:   −80 points
+More than 4 days late: Not accepted (grade of 0)
